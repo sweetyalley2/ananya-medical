@@ -15,6 +15,7 @@ const STATIC_FILES = new Map([
   ['/index.html', { file: 'index.html', type: 'text/html; charset=utf-8' }],
   ['/styles.css', { file: 'styles.css', type: 'text/css; charset=utf-8' }],
   ['/store.js', { file: 'store.js', type: 'application/javascript; charset=utf-8' }],
+  ['/globe.js', { file: 'globe.js', type: 'application/javascript; charset=utf-8' }],
   ['/app.js', { file: 'app.js', type: 'application/javascript; charset=utf-8' }]
 ]);
 

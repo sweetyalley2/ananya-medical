@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
-const STATIC_ASSETS = ['index.html', 'styles.css', 'store.js', 'app.js'];
+const STATIC_ASSETS = ['index.html', 'styles.css', 'store.js', 'globe.js', 'app.js'];
 
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });

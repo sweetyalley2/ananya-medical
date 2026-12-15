@@ -6,6 +6,8 @@
     return;
   }
 
+  var THEME_STORAGE_KEY = 'ananya_medicine_notepad_theme_v1';
+
   var DOT_CLASS_BY_STATUS = {
     'Out of Stock': 'section-dot-out',
     'Order Placed': 'section-dot-placed',
@@ -15,6 +17,7 @@
   var state = {
     entries: Store.loadEntries(),
     activeFilter: 'all',
+    activeView: 'dashboard',
     searchQuery: '',
     editingId: null,
     deletingId: null,
@@ -22,6 +25,19 @@
   };
 
   var els = {
+    brandLink: document.getElementById('brand-link'),
+    viewButtons: document.querySelectorAll('[data-view]'),
+    mobileMenuBtn: document.getElementById('mobile-menu-btn'),
+    mobileNavDrawer: document.getElementById('mobile-nav-drawer'),
+    themeToggleBtn: document.getElementById('theme-toggle-btn'),
+    themeToggleLabel: document.getElementById('theme-toggle-label'),
+
+    heroSection: document.getElementById('hero-section'),
+    heroAddBtn: document.getElementById('hero-add-btn'),
+    heroRecordsBtn: document.getElementById('hero-records-btn'),
+    globeCanvas: document.getElementById('particle-globe'),
+    recordsWorkspace: document.getElementById('records-workspace'),
+
     navButtons: document.querySelectorAll('.nav-item[data-filter]'),
     searchInput: document.getElementById('search-input'),
     clearSearchBtn: document.getElementById('clear-search-btn'),
@@ -48,9 +64,84 @@
     deleteModalMessage: document.getElementById('delete-modal-message')
   };
 
+  var globeController = window.ParticleGlobe
+    ? window.ParticleGlobe.init(els.globeCanvas)
+    : null;
+
   function announce(message) {
     if (els.srStatus) {
       els.srStatus.textContent = message;
+    }
+  }
+
+  function getCurrentTheme() {
+    return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  }
+
+  function applyTheme(theme, persist) {
+    var nextTheme = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = nextTheme;
+
+    if (persist) {
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+      } catch (_) {}
+    }
+
+    var isLight = nextTheme === 'light';
+    if (els.themeToggleBtn) {
+      els.themeToggleBtn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+      els.themeToggleBtn.setAttribute(
+        'aria-label',
+        isLight ? 'Switch to Night Mode' : 'Switch to Day Mode'
+      );
+    }
+    if (els.themeToggleLabel) {
+      els.themeToggleLabel.textContent = isLight ? 'Night Mode' : 'Day Mode';
+    }
+    if (globeController && typeof globeController.redraw === 'function') {
+      globeController.redraw();
+    }
+  }
+
+  function toggleTheme() {
+    var nextTheme = getCurrentTheme() === 'light' ? 'dark' : 'light';
+    applyTheme(nextTheme, true);
+    announce('Switched to ' + (nextTheme === 'light' ? 'Day Mode' : 'Night Mode'));
+  }
+
+  function setMobileMenuOpen(isOpen) {
+    if (!els.mobileMenuBtn || !els.mobileNavDrawer) {
+      return;
+    }
+    els.mobileMenuBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    els.mobileNavDrawer.hidden = !isOpen;
+  }
+
+  function setActiveView(view) {
+    var nextView = view === 'records' ? 'records' : 'dashboard';
+    state.activeView = nextView;
+
+    for (var i = 0; i < els.viewButtons.length; i++) {
+      var btn = els.viewButtons[i];
+      var isMatch = btn.dataset.view === nextView;
+      btn.classList.toggle('is-active', isMatch);
+      if (isMatch) {
+        btn.setAttribute('aria-current', 'page');
+      } else {
+        btn.removeAttribute('aria-current');
+      }
+    }
+
+    if (els.heroSection) {
+      els.heroSection.hidden = nextView !== 'dashboard';
+    }
+
+    setMobileMenuOpen(false);
+
+    if (nextView === 'dashboard' && globeController) {
+      globeController.resize();
+      globeController.resume();
     }
   }
 
@@ -111,14 +202,32 @@
     var li = document.createElement('li');
     li.className = 'medicine-card';
     li.dataset.id = entry.id;
+    li.dataset.status = entry.status;
 
     var infoDiv = document.createElement('div');
     infoDiv.className = 'medicine-info';
 
+    var titleRow = document.createElement('div');
+    titleRow.className = 'medicine-title-row';
+
     var nameEl = document.createElement('p');
     nameEl.className = 'medicine-name';
     nameEl.textContent = entry.name;
-    infoDiv.appendChild(nameEl);
+
+    var badge = document.createElement('span');
+    badge.className = 'status-badge';
+    badge.dataset.status = entry.status;
+    var badgeDot = document.createElement('span');
+    badgeDot.className = 'status-badge-dot';
+    badgeDot.setAttribute('aria-hidden', 'true');
+    var badgeText = document.createElement('span');
+    badgeText.textContent = entry.status;
+    badge.appendChild(badgeDot);
+    badge.appendChild(badgeText);
+
+    titleRow.appendChild(nameEl);
+    titleRow.appendChild(badge);
+    infoDiv.appendChild(titleRow);
 
     if (entry.notes) {
       var notesEl = document.createElement('p');
@@ -248,7 +357,7 @@
     dot.className = 'section-dot ' + (DOT_CLASS_BY_STATUS[status] || '');
     dot.setAttribute('aria-hidden', 'true');
 
-    var title = document.createElement('h2');
+    var title = document.createElement('h3');
     title.className = 'section-title';
     title.textContent = status;
 
@@ -555,6 +664,49 @@
   }
 
   function bindEvents() {
+    if (els.themeToggleBtn) {
+      els.themeToggleBtn.addEventListener('click', toggleTheme);
+    }
+
+    if (els.mobileMenuBtn) {
+      els.mobileMenuBtn.addEventListener('click', function () {
+        var expanded = els.mobileMenuBtn.getAttribute('aria-expanded') === 'true';
+        setMobileMenuOpen(!expanded);
+      });
+    }
+
+    if (els.brandLink) {
+      els.brandLink.addEventListener('click', function (event) {
+        event.preventDefault();
+        setActiveView('dashboard');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+
+    for (var v = 0; v < els.viewButtons.length; v++) {
+      els.viewButtons[v].addEventListener('click', function (event) {
+        setActiveView(event.currentTarget.dataset.view);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+
+    if (els.heroAddBtn) {
+      els.heroAddBtn.addEventListener('click', function () {
+        openAddModal(els.heroAddBtn);
+      });
+    }
+
+    if (els.heroRecordsBtn) {
+      els.heroRecordsBtn.addEventListener('click', function () {
+        if (els.recordsWorkspace) {
+          els.recordsWorkspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        if (els.searchInput) {
+          els.searchInput.focus({ preventScroll: true });
+        }
+      });
+    }
+
     for (var i = 0; i < els.navButtons.length; i++) {
       els.navButtons[i].addEventListener('click', function (event) {
         setActiveFilter(event.currentTarget.dataset.filter);
@@ -622,10 +774,13 @@
       if (event.key === Store.STORAGE_KEY) {
         state.entries = Store.loadEntries();
         render();
+      } else if (event.key === THEME_STORAGE_KEY && (event.newValue === 'light' || event.newValue === 'dark')) {
+        applyTheme(event.newValue, false);
       }
     });
   }
 
+  applyTheme(getCurrentTheme(), false);
   bindEvents();
   render();
 })();
