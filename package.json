@@ -1,0 +1,10 @@
+{
+  "name": "ananya-medicine-notepad",
+  "version": "1.0.0",
+  "description": "Simple digital notepad for tracking out-of-stock medicines and personal order status.",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/store.test.js"
+  }
+}
